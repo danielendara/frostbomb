@@ -171,6 +171,7 @@ body.pink-mode {
   letter-spacing: -0.01em;
   font-style: italic;
   line-height: 1;
+  margin: 0;
 }
 
 .wordmark-link {
