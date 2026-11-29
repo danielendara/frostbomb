@@ -72,6 +72,17 @@ test("wordmark links back to the root path", async ({ page }) => {
   await expect(wordmark).toHaveAttribute("href", "/");
 });
 
+test("the frostbomb wordmark is the single page h1", async ({ page }) => {
+  const h1 = page.getByRole("heading", { level: 1 });
+
+  // Native count includes hidden headings; the role query is the visible accessible name.
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(h1).toHaveCount(1);
+  await expect(h1).toBeVisible();
+  await expect(h1).toHaveAccessibleName(/frostbomb/i);
+  await expect(page.locator("a.wordmark-link h1")).toHaveCount(1);
+});
+
 test("L key toggles lab mode", async ({ page }) => {
   const labControls = page.locator("#lab-controls");
   await expect(labControls).not.toBeVisible();
