@@ -75,6 +75,8 @@ test("wordmark links back to the root path", async ({ page }) => {
 test("the frostbomb wordmark is the single page h1", async ({ page }) => {
   const h1 = page.getByRole("heading", { level: 1 });
 
+  // Native count includes hidden headings; the role query is the visible accessible name.
+  await expect(page.locator("h1")).toHaveCount(1);
   await expect(h1).toHaveCount(1);
   await expect(h1).toBeVisible();
   await expect(h1).toHaveAccessibleName(/frostbomb/i);
