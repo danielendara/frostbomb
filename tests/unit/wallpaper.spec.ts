@@ -215,6 +215,13 @@ describe("index.html wiring", () => {
     expect(html).toMatch(/id="btn-save-wallpaper"[^>]*title="Save as wallpaper \(W\)"[^>]*aria-label="Save as wallpaper \(W\)"[^>]*aria-keyshortcuts="w"/);
   });
 
+  it("declares a dark theme-color matching --paper and a dark color-scheme", () => {
+    const meta = (name: string) =>
+      html.match(new RegExp(`<meta\\s+name="${name}"\\s+content="([^"]*)"`))?.[1];
+    expect(meta("theme-color")).toBe("#050912");
+    expect(meta("color-scheme")).toBe("dark");
+  });
+
   it("documents W in the #guide-shortcuts list", () => {
     const section = html.match(/<section id="guide-shortcuts"[\s\S]*?<\/section>/)![0];
     expect(section).toContain('<dl class="shortcuts-list">');
