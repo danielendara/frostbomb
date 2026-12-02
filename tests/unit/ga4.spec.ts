@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  isGa4ProductionHost,
   GA4_MEASUREMENT_ID,
   GA4_POST_LOAD_DELAY_MS,
   appendGtagScriptToDocument,
@@ -202,5 +203,15 @@ describe("installGa4 gate regression", () => {
   it("injectGa4ForTest honors shouldInstallGa4 on localhost", () => {
     expect(injectGa4ForTest({ isProd: true, hostname: "localhost", doc: document, win: window })).toBe(false);
     expect(hasGa4Injection(document)).toBe(false);
+  });
+});
+
+describe("isGa4ProductionHost (exact host)", () => {
+  it("rejects subdomains and lookalike hosts", () => {
+    for (const host of ["sub.frostbomb.com", "evilfrostbomb.com", "notfrostbomb.com", "frostbomb.com.evil.test", "frostbomb.co", "xn--frostbomb.com"]) {
+      expect(isGa4ProductionHost(host)).toBe(false);
+    }
+    expect(isGa4ProductionHost("frostbomb.com")).toBe(true);
+    expect(isGa4ProductionHost("WWW.FROSTBOMB.COM")).toBe(true);
   });
 });
