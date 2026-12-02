@@ -36,6 +36,21 @@ describe("CSP", () => {
     expect(parsed["script-src"]).not.toContain("'unsafe-inline'");
   });
 
+  it("CSP allows GA4 hosts and retains Cloudflare analytics entries", () => {
+    const parsed = parseContentSecurityPolicy(cspLineFromHeadersFile());
+    expect(parsed["script-src"]).toContain("https://www.googletagmanager.com");
+    expect(parsed["script-src"]).toContain("https://static.cloudflareinsights.com");
+    expect(parsed["connect-src"]).toContain("https://cloudflareinsights.com");
+    for (const host of [
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://*.googletagmanager.com",
+    ]) {
+      expect(parsed["connect-src"]).toContain(host);
+      expect(parsed["img-src"]).toContain(host);
+    }
+  });
+
   it("index.html has no inline scripts or on* handlers", () => {
     const html = readFileSync(resolve(root, "index.html"), "utf8");
     expect(inlineScripts(html)).toEqual([]);

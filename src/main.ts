@@ -46,6 +46,7 @@ import {
   pngObjectUrl,
   shareSnowflake,
 } from "./ui/share-image";
+import { installGa4 } from "./analytics/ga4";
 import { installStaleBuildRecovery, sessionStorageOrNull } from "./ui/stale-build";
 import { installClientErrorReporting, reportClientError } from "./ui/client-error";
 import { createUrlWriteCoalescer } from "./url-write-coalescer";
@@ -99,6 +100,7 @@ function announce(message: string): void {
 // Before anything else can fail: uncaught errors and handled failure paths
 // below go to Workers Logs via /api/client-error.
 installClientErrorReporting();
+installGa4();
 
 const canvas = document.getElementById("scene") as HTMLCanvasElement;
 // No WebGL2 (or the renderer fails to build): static flake, no 3D actions.

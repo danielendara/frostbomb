@@ -1,11 +1,24 @@
 /** Canonical CSP directives; kept in sync with `Content-Security-Policy` under `/*` in `public/_headers`. */
 export const CSP_DIRECTIVES: Record<string, readonly string[]> = {
   "default-src": ["'self'"],
-  "script-src": ["'self'", "https://static.cloudflareinsights.com"],
+  "script-src": ["'self'", "https://static.cloudflareinsights.com", "https://www.googletagmanager.com"],
   "style-src": ["'self'", "'unsafe-inline'"],
   "font-src": ["'self'"],
-  "img-src": ["'self'", "data:", "blob:"],
-  "connect-src": ["'self'", "https://cloudflareinsights.com"],
+  "img-src": [
+    "'self'",
+    "data:",
+    "blob:",
+    "https://*.google-analytics.com",
+    "https://*.analytics.google.com",
+    "https://*.googletagmanager.com",
+  ],
+  "connect-src": [
+    "'self'",
+    "https://cloudflareinsights.com",
+    "https://*.google-analytics.com",
+    "https://*.analytics.google.com",
+    "https://*.googletagmanager.com",
+  ],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],
   "form-action": ["'none'"],
