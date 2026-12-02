@@ -129,7 +129,7 @@ function scheduleGa4Injection(
     if (ran) return;
     ran = true;
     cleanupInteraction();
-    clearTimeout(delayTimer);
+    clearTimeout(timers.delay);
     deps.scheduleIdle(inject);
   };
 
@@ -149,7 +149,7 @@ function scheduleGa4Injection(
     tryDelayedPath();
   });
 
-  delayTimer = setTimeoutFn(() => {
+  timers.delay = setTimeoutFn(() => {
     delayReady = true;
     tryDelayedPath();
   }, delayMs);
