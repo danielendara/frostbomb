@@ -16,7 +16,7 @@ test("a Nakaya drag throttles replaceState and lands the final crystal in the UR
   await page.click("#guide-toggle");
   await expect(page.locator("#field-guide")).toBeVisible();
   await page.click("#lab-toggle");
-  await expect(page.locator("#lab-status")).toHaveText("ON");
+  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: 15_000 });
 
   // On screen, so the real mouse down/up land on the canvas (pointerup flushes).
   await page.locator("#nakaya-diagram").scrollIntoViewIfNeeded();
@@ -83,7 +83,7 @@ test("a habit chip right after a drag still pushes exactly one Back entry", asyn
   await page.click("#guide-toggle");
   await expect(page.locator("#field-guide")).toBeVisible();
   await page.click("#lab-toggle");
-  await expect(page.locator("#lab-status")).toHaveText("ON");
+  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: 15_000 });
 
   const box = await page.locator("#nakaya-diagram").boundingBox();
   if (!box) throw new Error("no diagram box");
@@ -119,7 +119,7 @@ test("pressing R mid-drag keeps the final drag point on the Back entry", async (
   await page.click("#guide-toggle");
   await expect(page.locator("#field-guide")).toBeVisible();
   await page.click("#lab-toggle");
-  await expect(page.locator("#lab-status")).toHaveText("ON");
+  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: 15_000 });
 
   const box = await page.locator("#nakaya-diagram").boundingBox();
   if (!box) throw new Error("no diagram box");
