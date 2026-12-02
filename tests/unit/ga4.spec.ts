@@ -147,7 +147,7 @@ describe("mutation proof (gate must stay enforced)", () => {
   });
 
   it("broken gate: ignoring PROD must not inject on localhost", () => {
-    const brokenShouldInstall = (isProd: boolean, hostname: string) =>
+    const brokenShouldInstall = (_isProd: boolean, hostname: string) =>
       isGa4ProductionHost(hostname);
     expect(brokenShouldInstall(true, "localhost")).toBe(false);
     expect(shouldInstallGa4(true, "localhost")).toBe(false);
