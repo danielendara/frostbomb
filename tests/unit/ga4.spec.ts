@@ -2,28 +2,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GA4_MEASUREMENT_ID,
-  ga4TestAppendGtagScript,
-  hasGtagScript,
+  GA4_POST_LOAD_DELAY_MS,
+  appendGtagScriptToDocument,
+  initializeGtagDataLayer,
   installGa4,
-  injectGa4ForTest,
-  isGa4ProductionHost,
   shouldInstallGa4,
 } from "../../src/analytics/ga4";
-
-const testDeps = { appendGtagScript: ga4TestAppendGtagScript };
-
-const GTAG_SCRIPT_URL = `https://www.googletagmanager.com/gtag/js?id=${GA4_MEASUREMENT_ID}`;
-
-function ga4ScriptMarker(doc: Document): HTMLScriptElement | null {
-  return (
-    doc.querySelector(`script[src="${GTAG_SCRIPT_URL}"]`) ??
-    doc.querySelector(`script[data-test-ga4-src="${GTAG_SCRIPT_URL}"]`)
-  );
-}
-
-function hasGa4Injection(doc: Document): boolean {
-  return hasGtagScript(doc);
-}
+import {
+  GTAG_SCRIPT_URL,
+  ga4ScriptMarker,
+  ga4UnitTestDeps,
+  hasGa4Injection,
+  injectGa4ForTest,
+} from "../helpers/ga4-test-helpers";
 
 describe("shouldInstallGa4", () => {
   it("is true only for production build on frostbomb.com hosts", () => {
@@ -37,64 +28,142 @@ describe("shouldInstallGa4", () => {
   });
 });
 
-describe("isGa4ProductionHost", () => {
-  it("matches only frostbomb.com and www.frostbomb.com", () => {
-    expect(isGa4ProductionHost("frostbomb.com")).toBe(true);
-    expect(isGa4ProductionHost("www.frostbomb.com")).toBe(true);
-    expect(isGa4ProductionHost("sub.frostbomb.com")).toBe(false);
+describe("initializeGtagDataLayer", () => {
+  afterEach(() => {
+    delete (window as { dataLayer?: unknown; gtag?: unknown }).dataLayer;
+    delete (window as { dataLayer?: unknown; gtag?: unknown }).gtag;
+  });
+
+  it("queues Arguments objects including config with the measurement id", () => {
+    initializeGtagDataLayer(window);
+    window.gtag!("js", new Date());
+    window.gtag!("config", GA4_MEASUREMENT_ID);
+    const layer = (window as { dataLayer: IArguments[] }).dataLayer;
+    expect(layer.length).toBeGreaterThanOrEqual(2);
+    for (const entry of layer) {
+      expect(Object.prototype.toString.call(entry)).toBe("[object Arguments]");
+    }
+    const config = layer.find((e) => e[0] === "config");
+    expect(config?.[1]).toBe(GA4_MEASUREMENT_ID);
+  });
+
+  it("mutation proof: rest-array push is not valid gtag queue shape", () => {
+    const broken: IArguments[] = [];
+    const brokenGtag = (...args: unknown[]) => {
+      broken.push(args as unknown as IArguments);
+    };
+    brokenGtag("config", GA4_MEASUREMENT_ID);
+    expect(Object.prototype.toString.call(broken[0])).not.toBe("[object Arguments]");
+    initializeGtagDataLayer(window);
+    window.gtag!("config", GA4_MEASUREMENT_ID);
+    expect(Object.prototype.toString.call((window as { dataLayer: IArguments[] }).dataLayer[0])).toBe(
+      "[object Arguments]",
+    );
   });
 });
 
-describe("installGa4", () => {
-  afterEach(() => {
+describe("appendGtagScriptToDocument", () => {
+  it("creates an async script pointing at gtag.js", () => {
+    const created: Record<string, unknown> = { async: false, src: "" };
+    vi.spyOn(document, "createElement").mockImplementation((tag) => {
+      if (tag === "script") return created as unknown as HTMLScriptElement;
+      return document.createElement(tag);
+    });
+    vi.spyOn(document.head, "appendChild").mockImplementation((node) => node);
+    appendGtagScriptToDocument(document);
+    expect(created.async).toBe(true);
+    expect(created.src).toBe(GTAG_SCRIPT_URL);
+  });
+});
+
+describe("installGa4 scheduling", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
     document.head.innerHTML = "";
+    Object.defineProperty(document, "readyState", { configurable: true, value: "loading" });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
+    document.head.innerHTML = "";
   });
 
   it("does not inject before the load event", () => {
-    Object.defineProperty(document, "readyState", { configurable: true, value: "loading" });
-    installGa4({ isProd: true, hostname: "frostbomb.com", doc: document, win: window, ...testDeps });
+    installGa4({ isProd: true, hostname: "frostbomb.com", doc: document, win: window, ...ga4UnitTestDeps });
     expect(hasGa4Injection(document)).toBe(false);
   });
 
-  it("injects after load followed by idle scheduling in production", () => {
+  it("does not inject at load plus idle before 5s post-load delay", () => {
+    let lcpCb: (() => void) | undefined;
     const idleSpy = vi.fn((cb: () => void) => cb());
-    Object.defineProperty(document, "readyState", { configurable: true, value: "loading" });
     installGa4({
       isProd: true,
       hostname: "frostbomb.com",
       doc: document,
       win: window,
       scheduleIdle: idleSpy,
-      ...testDeps,
+      waitForLcpSettled: (_win, cb) => {
+        lcpCb = cb;
+      },
+      postLoadDelayMs: GA4_POST_LOAD_DELAY_MS,
+      setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
+      ...ga4UnitTestDeps,
     });
-    expect(hasGa4Injection(document)).toBe(false);
     window.dispatchEvent(new Event("load"));
-    expect(idleSpy).toHaveBeenCalledTimes(1);
-    expect(ga4ScriptMarker(document)).not.toBeNull();
-    expect(ga4ScriptMarker(document)?.getAttribute("async")).toBe("");
+    lcpCb?.();
+    vi.advanceTimersByTime(GA4_POST_LOAD_DELAY_MS - 1);
+    expect(idleSpy).not.toHaveBeenCalled();
+    expect(hasGa4Injection(document)).toBe(false);
   });
 
-  it("injects after load followed by first interaction when idle has not run", () => {
-    let idleCb: (() => void) | undefined;
-    const idleSpy = vi.fn((cb: () => void) => {
-      idleCb = cb;
-    });
-    Object.defineProperty(document, "readyState", { configurable: true, value: "loading" });
+  it("injects after load, LCP settled, and 5s delay followed by idle", () => {
+    let lcpCb: (() => void) | undefined;
+    const idleSpy = vi.fn((cb: () => void) => cb());
     installGa4({
       isProd: true,
       hostname: "frostbomb.com",
       doc: document,
       win: window,
       scheduleIdle: idleSpy,
-      ...testDeps,
+      waitForLcpSettled: (_win, cb) => {
+        lcpCb = cb;
+      },
+      postLoadDelayMs: GA4_POST_LOAD_DELAY_MS,
+      setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
+      ...ga4UnitTestDeps,
     });
     window.dispatchEvent(new Event("load"));
-    expect(hasGa4Injection(document)).toBe(false);
+    lcpCb?.();
+    vi.advanceTimersByTime(GA4_POST_LOAD_DELAY_MS);
+    expect(idleSpy).toHaveBeenCalledTimes(1);
+    expect(hasGa4Injection(document)).toBe(true);
+    expect(ga4ScriptMarker(document)?.getAttribute("data-ga4-unit-test-injected")).toBe(GTAG_SCRIPT_URL);
+  });
+
+  it("injects on first interaction before the delayed path", () => {
+    let lcpCb: (() => void) | undefined;
+    const idleSpy = vi.fn((cb: () => void) => cb());
+    installGa4({
+      isProd: true,
+      hostname: "frostbomb.com",
+      doc: document,
+      win: window,
+      scheduleIdle: idleSpy,
+      waitForLcpSettled: (_win, cb) => {
+        lcpCb = cb;
+      },
+      postLoadDelayMs: GA4_POST_LOAD_DELAY_MS,
+      setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
+      ...ga4UnitTestDeps,
+    });
+    window.dispatchEvent(new Event("load"));
+    vi.advanceTimersByTime(100);
     window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(hasGa4Injection(document)).toBe(true);
-    idleCb?.();
-    expect(document.querySelectorAll(`script[data-test-ga4-src="${GTAG_SCRIPT_URL}"]`).length).toBe(1);
+    vi.advanceTimersByTime(GA4_POST_LOAD_DELAY_MS);
+    lcpCb?.();
+    expect(document.querySelectorAll("meta[data-ga4-unit-test-injected]").length).toBe(1);
   });
 
   it("never injects in dev or on non-production hosts", () => {
@@ -106,7 +175,8 @@ describe("installGa4", () => {
       doc: document,
       win: window,
       scheduleIdle: idleSpy,
-      ...testDeps,
+      waitForLcpSettled: (_w, cb) => cb(),
+      ...ga4UnitTestDeps,
     });
     installGa4({
       isProd: true,
@@ -114,63 +184,23 @@ describe("installGa4", () => {
       doc: document,
       win: window,
       scheduleIdle: idleSpy,
-      ...testDeps,
+      waitForLcpSettled: (_w, cb) => cb(),
+      ...ga4UnitTestDeps,
     });
+    vi.advanceTimersByTime(GA4_POST_LOAD_DELAY_MS);
     expect(idleSpy).not.toHaveBeenCalled();
     expect(hasGa4Injection(document)).toBe(false);
   });
 });
 
-describe("mutation proof (gate must stay enforced)", () => {
-  beforeEach(() => {
-    document.head.innerHTML = "";
-    Object.defineProperty(document, "readyState", { configurable: true, value: "loading" });
-  });
-
+describe("installGa4 gate regression", () => {
   afterEach(() => {
+    document.head.innerHTML = "";
     vi.restoreAllMocks();
   });
 
-  it("broken gate: immediate inject without load still leaves no script until load+idle", () => {
-    const idleSpy = vi.fn((cb: () => void) => cb());
-    installGa4({
-      isProd: true,
-      hostname: "frostbomb.com",
-      doc: document,
-      win: window,
-      scheduleIdle: idleSpy,
-      ...testDeps,
-    });
-    expect(hasGa4Injection(document)).toBe(false);
-    window.dispatchEvent(new Event("load"));
-    expect(hasGa4Injection(document)).toBe(true);
-  });
-
-  it("broken gate: ignoring PROD must not inject on localhost", () => {
-    const brokenShouldInstall = (_isProd: boolean, hostname: string) =>
-      isGa4ProductionHost(hostname);
-    expect(brokenShouldInstall(true, "localhost")).toBe(false);
-    expect(shouldInstallGa4(true, "localhost")).toBe(false);
-    const idleSpy = vi.fn((cb: () => void) => cb());
-    Object.defineProperty(document, "readyState", { configurable: true, value: "complete" });
-    const wouldInjectIfIgnoringProd =
-      brokenShouldInstall(true, "localhost") &&
-      injectGa4ForTest({
-        isProd: true,
-        hostname: "localhost",
-        doc: document,
-        win: window,
-        ...testDeps,
-      });
-    installGa4({
-      isProd: true,
-      hostname: "localhost",
-      doc: document,
-      win: window,
-      scheduleIdle: idleSpy,
-      ...testDeps,
-    });
-    expect(wouldInjectIfIgnoringProd).toBe(false);
+  it("injectGa4ForTest honors shouldInstallGa4 on localhost", () => {
+    expect(injectGa4ForTest({ isProd: true, hostname: "localhost", doc: document, win: window })).toBe(false);
     expect(hasGa4Injection(document)).toBe(false);
   });
 });

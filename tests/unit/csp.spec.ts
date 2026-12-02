@@ -36,19 +36,39 @@ describe("CSP", () => {
     expect(parsed["script-src"]).not.toContain("'unsafe-inline'");
   });
 
-  it("CSP allows GA4 hosts and retains Cloudflare analytics entries", () => {
+  it("CSP GA4 allowlist matches Google guidance and keeps Cloudflare analytics", () => {
     const parsed = parseContentSecurityPolicy(cspLineFromHeadersFile());
-    expect(parsed["script-src"]).toContain("https://www.googletagmanager.com");
-    expect(parsed["script-src"]).toContain("https://static.cloudflareinsights.com");
-    expect(parsed["connect-src"]).toContain("https://cloudflareinsights.com");
-    for (const host of [
-      "https://*.google-analytics.com",
-      "https://*.analytics.google.com",
-      "https://*.googletagmanager.com",
-    ]) {
-      expect(parsed["connect-src"]).toContain(host);
-      expect(parsed["img-src"]).toContain(host);
+    expect(parsed["script-src"]).toEqual(
+      expect.arrayContaining(["'self'", "https://static.cloudflareinsights.com", "https://www.googletagmanager.com"]),
+    );
+    expect(parsed["img-src"]).toEqual(
+      expect.arrayContaining([
+        "'self'",
+        "data:",
+        "blob:",
+        "https://www.googletagmanager.com",
+        "https://*.google-analytics.com",
+      ]),
+    );
+    expect(parsed["connect-src"]).toEqual(
+      expect.arrayContaining([
+        "'self'",
+        "https://cloudflareinsights.com",
+        "https://www.googletagmanager.com",
+        "https://*.google-analytics.com",
+        "https://www.google.com",
+      ]),
+    );
+    for (const directive of Object.values(parsed)) {
+      expect(directive).not.toContain("'unsafe-eval'");
+      for (const source of directive) {
+        expect(source).not.toMatch(/^\*$/);
+      }
     }
+    expect(parsed["img-src"]).not.toContain("https://*.analytics.google.com");
+    expect(parsed["img-src"]).not.toContain("https://*.googletagmanager.com");
+    expect(parsed["connect-src"]).not.toContain("https://*.analytics.google.com");
+    expect(parsed["connect-src"]).not.toContain("https://*.googletagmanager.com");
   });
 
   it("index.html has no inline scripts or on* handlers", () => {
