@@ -118,6 +118,7 @@ function scheduleGa4Injection(
   let ran = false;
   let delayReady = false;
   let lcpReady = false;
+  const timers = { delay: 0 };
   const cleanupInteraction = () => {
     for (const type of ["pointerdown", "keydown", "touchstart"] as const) {
       win.removeEventListener(type, onInteract, true);
@@ -128,7 +129,7 @@ function scheduleGa4Injection(
     if (ran) return;
     ran = true;
     cleanupInteraction();
-    if (delayTimer !== undefined) clearTimeout(delayTimer);
+    clearTimeout(delayTimer);
     deps.scheduleIdle(inject);
   };
 
