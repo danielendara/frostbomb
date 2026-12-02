@@ -41,9 +41,10 @@ export function injectGa4ForTest(partial?: Partial<Ga4InstallDeps>): boolean {
   };
   if (!shouldInstallGa4(deps.isProd, deps.hostname)) return false;
   if (hasGa4Injection(deps.doc)) return true;
+  const w = deps.win as unknown as { gtag?: (...args: unknown[]) => void };
   initializeGtagDataLayer(deps.win);
-  deps.win.gtag?.("js", new Date());
-  deps.win.gtag?.("config", GA4_MEASUREMENT_ID);
+  w.gtag?.("js", new Date());
+  w.gtag?.("config", GA4_MEASUREMENT_ID);
   deps.appendGtagScript!(deps.doc);
   return true;
 }

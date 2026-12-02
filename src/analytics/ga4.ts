@@ -27,7 +27,7 @@ export interface Ga4InstallDeps {
   appendGtagScript?: (doc: Document) => void;
   waitForLcpSettled?: (win: Window, cb: () => void) => void;
   postLoadDelayMs?: number;
-  setTimeoutFn?: typeof setTimeout;
+  setTimeoutFn?: (handler: () => void, timeoutMs: number) => number;
 }
 
 export function appendGtagScriptToDocument(doc: Document): void {
@@ -118,8 +118,6 @@ function scheduleGa4Injection(
   let ran = false;
   let delayReady = false;
   let lcpReady = false;
-  let delayTimer: ReturnType<typeof setTimeout> | undefined;
-
   const cleanupInteraction = () => {
     for (const type of ["pointerdown", "keydown", "touchstart"] as const) {
       win.removeEventListener(type, onInteract, true);

@@ -35,10 +35,11 @@ describe("initializeGtagDataLayer", () => {
   });
 
   it("queues Arguments objects including config with the measurement id", () => {
+    const w = window as unknown as { dataLayer?: IArguments[]; gtag?: (...args: unknown[]) => void };
     initializeGtagDataLayer(window);
-    window.gtag!("js", new Date());
-    window.gtag!("config", GA4_MEASUREMENT_ID);
-    const layer = (window as { dataLayer: IArguments[] }).dataLayer;
+    w.gtag!("js", new Date());
+    w.gtag!("config", GA4_MEASUREMENT_ID);
+    const layer = w.dataLayer!;
     expect(layer.length).toBeGreaterThanOrEqual(2);
     for (const entry of layer) {
       expect(Object.prototype.toString.call(entry)).toBe("[object Arguments]");
@@ -54,11 +55,10 @@ describe("initializeGtagDataLayer", () => {
     };
     brokenGtag("config", GA4_MEASUREMENT_ID);
     expect(Object.prototype.toString.call(broken[0])).not.toBe("[object Arguments]");
+    const w = window as unknown as { dataLayer?: IArguments[]; gtag?: (...args: unknown[]) => void };
     initializeGtagDataLayer(window);
-    window.gtag!("config", GA4_MEASUREMENT_ID);
-    expect(Object.prototype.toString.call((window as { dataLayer: IArguments[] }).dataLayer[0])).toBe(
-      "[object Arguments]",
-    );
+    w.gtag!("config", GA4_MEASUREMENT_ID);
+    expect(Object.prototype.toString.call(w.dataLayer![0])).toBe("[object Arguments]");
   });
 });
 
@@ -107,7 +107,7 @@ describe("installGa4 scheduling", () => {
         lcpCb = cb;
       },
       postLoadDelayMs: GA4_POST_LOAD_DELAY_MS,
-      setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
+      setTimeoutFn: (fn: () => void, ms: number) => window.setTimeout(fn, ms),
       ...ga4UnitTestDeps,
     });
     window.dispatchEvent(new Event("load"));
@@ -130,7 +130,7 @@ describe("installGa4 scheduling", () => {
         lcpCb = cb;
       },
       postLoadDelayMs: GA4_POST_LOAD_DELAY_MS,
-      setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
+      setTimeoutFn: (fn: () => void, ms: number) => window.setTimeout(fn, ms),
       ...ga4UnitTestDeps,
     });
     window.dispatchEvent(new Event("load"));
@@ -154,7 +154,7 @@ describe("installGa4 scheduling", () => {
         lcpCb = cb;
       },
       postLoadDelayMs: GA4_POST_LOAD_DELAY_MS,
-      setTimeoutFn: (fn, ms) => window.setTimeout(fn, ms),
+      setTimeoutFn: (fn: () => void, ms: number) => window.setTimeout(fn, ms),
       ...ga4UnitTestDeps,
     });
     window.dispatchEvent(new Event("load"));
