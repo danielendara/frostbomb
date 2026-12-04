@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, type Download, type Page } from "@playwright/test";
 
 const REGROW_WAIT_MS = 30_000;
+const LAB_STATUS_ON_TIMEOUT_MS = 15_000;
 
 const STARTUP_CRYSTAL_MARKS = [
   "frostbomb:first-flake-built",
@@ -30,7 +31,7 @@ export async function waitForCrystalReady(page: Page, seed?: string): Promise<vo
 
 /** Tweakpane chunk is loaded and lab bindings are interactive. */
 export async function waitForLabPaneReady(page: Page): Promise<void> {
-  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: REGROW_WAIT_MS });
+  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: LAB_STATUS_ON_TIMEOUT_MS });
   await expect(page.locator('#pane-mount .tp-lblv:has-text("Temp (°C)") input')).toBeVisible({
     timeout: REGROW_WAIT_MS,
   });
@@ -39,6 +40,7 @@ export async function waitForLabPaneReady(page: Page): Promise<void> {
 /** `copyLink()` only runs after the shell has a real crystal snapshot to serialize. */
 export async function clickCopyLinkWhenReady(page: Page): Promise<void> {
   await waitForCrystalReady(page);
+  await installAnnouncerSpy(page);
   await page.click("#btn-copy");
   await expectAnnouncerIncludes(page, "Link copied");
   await expect
@@ -46,74 +48,38 @@ export async function clickCopyLinkWhenReady(page: Page): Promise<void> {
     .not.toBeNull();
 }
 
-interface NakayaDragSchedule {
-  start: number;
-  i: number;
-  moves: number;
-  stepMs: number;
-  maxMovesPerTask: number;
-}
-
-/** 200 Nakaya moves on a 2 s / 10 ms schedule without one long page.evaluate grow chain. */
+/** 200 Nakaya moves on a 2 s / 10 ms schedule, batched like a busy browser catch-up task. */
 export async function runNakayaThrottleDrag(
   page: Page,
   box: { x: number; y: number; width: number; height: number },
 ): Promise<number> {
-  await page.evaluate(() => {
-    const start = performance.now();
-    (window as unknown as { __nakayaDragSchedule: NakayaDragSchedule }).__nakayaDragSchedule = {
-      start,
-      i: 0,
-      moves: 200,
-      stepMs: 10,
-      maxMovesPerTask: 3,
-    };
-  });
-  for (;;) {
-    const status = await page.evaluate(
-      ({ x, y, w, h }) => {
-        const schedule = (window as unknown as { __nakayaDragSchedule: NakayaDragSchedule })
-          .__nakayaDragSchedule;
-        const due = Math.min(
-          schedule.moves,
-          Math.floor((performance.now() - schedule.start) / schedule.stepMs) + 1,
-        );
-        const canvas = document.getElementById("nakaya-diagram");
-        if (!canvas) throw new Error("no diagram");
-        const end = Math.min(due, schedule.i + schedule.maxMovesPerTask);
-        for (; schedule.i < end; schedule.i++) {
-          const f = 0.2 + (0.6 * (schedule.i + 1)) / schedule.moves;
-          canvas.dispatchEvent(
-            new PointerEvent("pointermove", {
-              clientX: x + w * f,
-              clientY: y + h * f,
-              buttons: 1,
-              bubbles: true,
-            }),
-          );
-        }
-        if (schedule.i >= schedule.moves) return { done: true, waitSchedule: false };
-        return { done: false, waitSchedule: schedule.i >= due };
-      },
-      { x: box.x, y: box.y, w: box.width, h: box.height },
-    );
-    if (status.done) break;
-    if (status.waitSchedule) {
-      await page.waitForFunction(() => {
-        const schedule = (window as unknown as { __nakayaDragSchedule: NakayaDragSchedule })
-          .__nakayaDragSchedule;
-        const due = Math.min(
-          schedule.moves,
-          Math.floor((performance.now() - schedule.start) / schedule.stepMs) + 1,
-        );
-        return schedule.i < due;
-      });
-    }
-  }
   return page.evaluate(
-    () =>
-      performance.now() -
-      (window as unknown as { __nakayaDragSchedule: NakayaDragSchedule }).__nakayaDragSchedule.start,
+    ({ x, y, w, h }) =>
+      new Promise<number>((resolve) => {
+        const canvas = document.getElementById("nakaya-diagram")!;
+        const MOVES = 200;
+        const STEP_MS = 10;
+        const start = performance.now();
+        let i = 0;
+        const tick = () => {
+          const due = Math.min(MOVES, Math.floor((performance.now() - start) / STEP_MS) + 1);
+          for (; i < due; i++) {
+            const f = 0.2 + (0.6 * (i + 1)) / MOVES;
+            canvas.dispatchEvent(
+              new PointerEvent("pointermove", {
+                clientX: x + w * f,
+                clientY: y + h * f,
+                buttons: 1,
+                bubbles: true,
+              }),
+            );
+          }
+          if (i < MOVES) setTimeout(tick, Math.max(0, start + i * STEP_MS - performance.now()));
+          else resolve(performance.now() - start);
+        };
+        tick();
+      }),
+    { x: box.x, y: box.y, w: box.width, h: box.height },
   );
 }
 

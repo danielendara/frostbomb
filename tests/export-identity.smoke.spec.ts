@@ -1,5 +1,5 @@
 import { expect, test, type Download, type Page } from "@playwright/test";
-import { readDownload, waitForCrystalReady, withHeldMeshExport } from "./e2e-helpers";
+import { readDownload, withHeldMeshExport } from "./e2e-helpers";
 
 /** Save 3D names the files from the crystal captured at click time. Regrow stays
  * available while the exporter module loads. */
@@ -49,7 +49,7 @@ test("Save 3D filenames stay on the crystal captured before the exporter loads",
   test.setTimeout(120_000);
 
   await page.goto("/?seed=abcde");
-  await waitForCrystalReady(page, "abcde");
+  await expect(page.locator("#seed-display")).toHaveText("abcde");
   await expect(page.locator("#stat-habit")).toHaveText("Fernlike dendrite");
   const original = await save3d(page);
 
@@ -59,19 +59,19 @@ test("Save 3D filenames stay on the crystal captured before the exporter loads",
   let regrownSeed = "";
   await withHeldMeshExport(delayed, async ({ releaseExport, requested }) => {
     await delayed.goto("/?seed=abcde");
-    await waitForCrystalReady(delayed, "abcde");
+    await expect(delayed.locator("#seed-display")).toHaveText("abcde");
     await armObjectUrlTestHooks(delayed);
     await waitSave3dIdle(delayed);
 
     const delayedSave = delayed.locator("#btn-save-3d");
+    const stlDownload = waitForTypedDownload(delayed, ".stl");
+    const glbDownload = waitForTypedDownload(delayed, ".glb");
 
     await delayedSave.click();
     await requested;
     await delayed.keyboard.press("r");
     await expect(delayed.locator("#seed-display")).not.toHaveText("abcde", { ignoreCase: true });
     regrownSeed = (await delayed.locator("#seed-display").innerText()).toLowerCase();
-    const stlDownload = waitForTypedDownload(delayed, ".stl");
-    const glbDownload = waitForTypedDownload(delayed, ".glb");
     releaseExport();
 
     const [stlDownloadResult, glbDownloadResult] = await Promise.all([stlDownload, glbDownload]);

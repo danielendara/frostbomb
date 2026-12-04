@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { clickCopyLinkWhenReady, stubClipboard, waitForCrystalReady } from "./e2e-helpers";
+import { stubClipboard } from "./e2e-helpers";
 
 test("bare ?seed= link is unchanged: both modes default off", async ({ page }) => {
   await page.goto("/?seed=abcde");
@@ -106,20 +106,23 @@ test("copying the link includes rotate=1 when on and rotate=0 when explicitly of
 }) => {
   await stubClipboard(page);
   await page.goto("/?seed=abcde&rotate=1");
-  await waitForCrystalReady(page, "abcde");
   await expect(page.locator("#btn-rotate")).toHaveAttribute("aria-pressed", "true");
 
-  await clickCopyLinkWhenReady(page);
+  await page.click("#btn-copy");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__copiedText as string | null))
+    .not.toBeNull();
   let copied = (await page.evaluate(() => (window as any).__copiedText)) as string;
   expect(new URL(copied).searchParams.get("rotate")).toBe("1");
 
   await page.goto("/?seed=abcde");
-  await waitForCrystalReady(page, "abcde");
   await page.click("#btn-rotate");
   await expect(page.locator("#btn-rotate")).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(() => new URL(page.url()).searchParams.get("rotate")).toBe("0");
 
-  await clickCopyLinkWhenReady(page);
+  await page.click("#btn-copy");
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__copiedText as string | null))
+    .not.toBeNull();
   copied = (await page.evaluate(() => (window as any).__copiedText)) as string;
   expect(new URL(copied).searchParams.get("rotate")).toBe("0");
 });

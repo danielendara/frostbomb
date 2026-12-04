@@ -13,7 +13,7 @@ test("a Nakaya drag throttles replaceState and lands the final crystal in the UR
       return orig(...args);
     };
   });
-  await page.goto("/?seed=abcde&quality=lite");
+  await page.goto("/?seed=abcde");
   await waitForCrystalReady(page, "abcde");
   await page.click("#guide-toggle");
   await expect(page.locator("#field-guide")).toBeVisible();
