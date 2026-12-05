@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announcerIncludesHeard } from "../e2e-helpers";
+import { announcerIncludesHeard, announcerPollIncludes } from "../e2e-helpers";
 
 describe("announcerIncludesHeard", () => {
   it("still reads the live region in legacy mode", () => {
@@ -14,5 +14,13 @@ describe("announcerIncludesHeard", () => {
     const heard = ["Regrowing", "Link copied"];
     expect(announcerIncludesHeard(heard, 2, "Link copied", null, true)).toBe(false);
     expect(announcerIncludesHeard(heard, 1, "Link copied", null, true)).toBe(true);
+  });
+});
+
+describe("announcerPollIncludes", () => {
+  it("applies a nonzero heardSince baseline once through the poll wrapper", () => {
+    const heard = ["Regrowing", "Link copied for seed abcde", "Loaded seed"];
+    expect(announcerPollIncludes(heard, 1, "Link copied", null, true)).toBe(true);
+    expect(announcerPollIncludes(heard, 2, "Link copied", null, true)).toBe(false);
   });
 });

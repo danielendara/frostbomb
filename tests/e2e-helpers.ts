@@ -57,6 +57,13 @@ export async function clickCopyLinkWhenReady(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __copiedText: string | null }).__copiedText))
     .not.toBeNull();
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __clipboardExecCommandCopyUsed?: boolean }).__clipboardExecCommandCopyUsed ===
+        true,
+    ),
+  ).toBe(false);
   await expect
     .poll(() =>
       page.evaluate(
@@ -67,13 +74,6 @@ export async function clickCopyLinkWhenReady(page: Page): Promise<void> {
       ),
     )
     .toBe(true);
-  expect(
-    await page.evaluate(
-      () =>
-        (window as unknown as { __clipboardExecCommandCopyUsed?: boolean }).__clipboardExecCommandCopyUsed ===
-        true,
-    ),
-  ).toBe(false);
 }
 
 /** 200 Nakaya moves on a 2 s / 10 ms schedule, batched like a busy browser catch-up task. */
@@ -138,6 +138,17 @@ export function announcerIncludesHeard(
   return liveRegionText?.includes(text) ?? false;
 }
 
+/** Same heard matching logic as the `expectAnnouncerIncludes` poll callback. */
+export function announcerPollIncludes(
+  heard: string[],
+  heardSince: number,
+  text: string,
+  liveRegionText: string | null,
+  heardOnly: boolean,
+): boolean {
+  return announcerIncludesHeard(heard, heardSince, text, liveRegionText, heardOnly);
+}
+
 /** Record every non-empty #a11y-announcer write (including debounced 50 ms sets). */
 export async function installAnnouncerSpy(page: Page): Promise<void> {
   await page.locator("#a11y-announcer").evaluate((el) => {
@@ -177,11 +188,10 @@ export async function expectAnnouncerIncludes(
     .poll(
       async () => {
         const heard = await page.evaluate(
-          (since) => (window as unknown as { __heard?: string[] }).__heard?.slice(since) ?? [],
-          heardSince,
+          () => (window as unknown as { __heard?: string[] }).__heard ?? [],
         );
         const liveRegionText = await page.locator("#a11y-announcer").textContent();
-        return announcerIncludesHeard(heard, heardSince, text, liveRegionText, heardOnly);
+        return announcerPollIncludes(heard, heardSince, text, liveRegionText, heardOnly);
       },
       { timeout: 15_000 },
     )
@@ -250,10 +260,6 @@ export async function stubClipboard(page: Page) {
       if (command === "copy") {
         (window as unknown as { __clipboardExecCommandCopyUsed: boolean }).__clipboardExecCommandCopyUsed =
           true;
-        const textArea = document.querySelector('textarea[aria-hidden="true"]');
-        if (textArea instanceof HTMLTextAreaElement) {
-          (window as unknown as { __copiedText: string | null }).__copiedText = textArea.value;
-        }
       }
       return nativeExecCommand.call(this, command, ...(rest as [boolean?, string?]));
     };
