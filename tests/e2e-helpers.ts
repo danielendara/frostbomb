@@ -41,11 +41,39 @@ export async function waitForLabPaneReady(page: Page): Promise<void> {
 export async function clickCopyLinkWhenReady(page: Page): Promise<void> {
   await waitForCrystalReady(page);
   await installAnnouncerSpy(page);
+  const heardBefore = await page.evaluate(
+    () => (window as unknown as { __heard?: string[] }).__heard?.length ?? 0,
+  );
+  const stubCallsBefore = await page.evaluate(
+    () =>
+      (window as unknown as { __clipboardStubWriteTextCalls?: number }).__clipboardStubWriteTextCalls ??
+      0,
+  );
+  await page.evaluate(() => {
+    (window as unknown as { __copiedText: string | null }).__copiedText = null;
+  });
   await page.click("#btn-copy");
-  await expectAnnouncerIncludes(page, "Link copied");
+  await expectAnnouncerIncludes(page, "Link copied", { heardSince: heardBefore });
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __copiedText: string | null }).__copiedText))
     .not.toBeNull();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (before) =>
+          ((window as unknown as { __clipboardStubWriteTextCalls?: number }).__clipboardStubWriteTextCalls ??
+            0) > before,
+        stubCallsBefore,
+      ),
+    )
+    .toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { __clipboardExecCommandCopyUsed?: boolean }).__clipboardExecCommandCopyUsed ===
+        true,
+    ),
+  ).toBe(false);
 }
 
 /** 200 Nakaya moves on a 2 s / 10 ms schedule, batched like a busy browser catch-up task. */
@@ -96,6 +124,20 @@ export async function waitForSeedChange(page: Page, previousSeed: string): Promi
   return (await page.locator("#seed-display").textContent())?.trim() ?? "";
 }
 
+/** Whether announcer text counts as heard. When `heardOnly` is set, stale live-region text is ignored. */
+export function announcerIncludesHeard(
+  heard: string[] | undefined,
+  heardSince: number,
+  text: string,
+  liveRegionText: string | null,
+  heardOnly = false,
+): boolean {
+  const slice = heard?.slice(heardSince) ?? [];
+  if (slice.some((message) => message.includes(text))) return true;
+  if (heardOnly) return false;
+  return liveRegionText?.includes(text) ?? false;
+}
+
 /** Record #a11y-announcer text across debounced clear/set cycles. */
 export async function installAnnouncerSpy(page: Page): Promise<void> {
   await page.locator("#a11y-announcer").evaluate((el) => {
@@ -107,15 +149,22 @@ export async function installAnnouncerSpy(page: Page): Promise<void> {
   });
 }
 
-export async function expectAnnouncerIncludes(page: Page, text: string): Promise<void> {
+export async function expectAnnouncerIncludes(
+  page: Page,
+  text: string,
+  options?: { heardSince?: number },
+): Promise<void> {
+  const heardSince = options?.heardSince ?? 0;
+  const heardOnly = options !== undefined && "heardSince" in options;
   await expect
     .poll(
       async () => {
         const heard = await page.evaluate(
-          () => (window as unknown as { __heard?: string[] }).__heard,
+          (since) => (window as unknown as { __heard?: string[] }).__heard?.slice(since) ?? [],
+          heardSince,
         );
-        if (heard?.some((message) => message.includes(text))) return true;
-        return (await page.locator("#a11y-announcer").textContent())?.includes(text) ?? false;
+        const liveRegionText = await page.locator("#a11y-announcer").textContent();
+        return announcerIncludesHeard(heard, heardSince, text, liveRegionText, heardOnly);
       },
       { timeout: 15_000 },
     )
@@ -148,15 +197,49 @@ export async function waitForGlowCheckbox(page: Page) {
 export async function stubClipboard(page: Page) {
   await page.addInitScript(() => {
     (window as unknown as { __copiedText: string | null }).__copiedText = null;
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: {
-        writeText: (text: string) => {
-          (window as unknown as { __copiedText: string | null }).__copiedText = text;
-          return Promise.resolve();
-        },
+    (window as unknown as { __clipboardStubWriteTextCalls: number }).__clipboardStubWriteTextCalls = 0;
+    (window as unknown as { __clipboardExecCommandCopyUsed?: boolean }).__clipboardExecCommandCopyUsed =
+      false;
+    const stubApi = {
+      writeText: (text: string) => {
+        (window as unknown as { __copiedText: string | null }).__copiedText = text;
+        (window as unknown as { __clipboardStubWriteTextCalls: number }).__clipboardStubWriteTextCalls++;
+        return Promise.resolve();
       },
-    });
+      readText: () => Promise.resolve(""),
+    };
+    const navProto = Navigator.prototype as Navigator & { clipboard?: Clipboard };
+    for (const target of [navProto, navigator as Navigator & { clipboard?: Clipboard }]) {
+      try {
+        const desc = Object.getOwnPropertyDescriptor(target, "clipboard");
+        if (desc?.configurable) {
+          Reflect.deleteProperty(target, "clipboard");
+        }
+        Object.defineProperty(target, "clipboard", {
+          configurable: true,
+          enumerable: true,
+          get() {
+            return stubApi;
+          },
+        });
+      } catch {
+        // Install on the other target when one descriptor is locked down.
+      }
+    }
+    (window as unknown as { __clipboardStubInstalled: boolean }).__clipboardStubInstalled =
+      navigator.clipboard === stubApi;
+    const nativeExecCommand = Document.prototype.execCommand;
+    Document.prototype.execCommand = function (command: string, ...rest: unknown[]) {
+      if (command === "copy") {
+        (window as unknown as { __clipboardExecCommandCopyUsed: boolean }).__clipboardExecCommandCopyUsed =
+          true;
+        const textArea = document.querySelector('textarea[aria-hidden="true"]');
+        if (textArea instanceof HTMLTextAreaElement) {
+          (window as unknown as { __copiedText: string | null }).__copiedText = textArea.value;
+        }
+      }
+      return nativeExecCommand.call(this, command, ...(rest as [boolean?, string?]));
+    };
   });
 }
 
