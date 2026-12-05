@@ -96,14 +96,31 @@ export async function waitForSeedChange(page: Page, previousSeed: string): Promi
   return (await page.locator("#seed-display").textContent())?.trim() ?? "";
 }
 
-/** Record #a11y-announcer text across debounced clear/set cycles. */
+/** Record every non-empty #a11y-announcer write (including debounced 50 ms sets). */
 export async function installAnnouncerSpy(page: Page): Promise<void> {
   await page.locator("#a11y-announcer").evaluate((el) => {
     const heard: string[] = [];
     (window as unknown as { __heard: string[] }).__heard = heard;
-    new MutationObserver(() => {
-      if (el.textContent) heard.push(el.textContent);
-    }).observe(el, { childList: true, characterData: true, subtree: true });
+    const nativeDesc =
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "textContent") ??
+      Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+    if (!nativeDesc?.get || !nativeDesc.set) {
+      new MutationObserver(() => {
+        if (el.textContent) heard.push(el.textContent);
+      }).observe(el, { childList: true, characterData: true, subtree: true });
+      return;
+    }
+    Object.defineProperty(el, "textContent", {
+      configurable: true,
+      enumerable: nativeDesc.enumerable,
+      get() {
+        return nativeDesc.get!.call(el);
+      },
+      set(value) {
+        nativeDesc.set!.call(el, value);
+        if (value) heard.push(value);
+      },
+    });
   });
 }
 
