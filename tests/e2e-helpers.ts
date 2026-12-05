@@ -2,6 +2,86 @@ import { createHash } from "node:crypto";
 import { expect, type Download, type Page } from "@playwright/test";
 
 const REGROW_WAIT_MS = 30_000;
+const LAB_STATUS_ON_TIMEOUT_MS = 15_000;
+
+const STARTUP_CRYSTAL_MARKS = [
+  "frostbomb:first-flake-built",
+  "frostbomb:first-frame-rendered",
+] as const;
+
+/** First crystal is built, rendered, and stats reflect it (not the shell placeholders). */
+export async function waitForCrystalReady(page: Page, seed?: string): Promise<void> {
+  if (seed) {
+    await expect(page.locator("#seed-display")).toHaveText(seed, { ignoreCase: true });
+  } else {
+    await expect(page.locator("#seed-display")).not.toHaveText("·····");
+  }
+  await expect(page.locator("#stat-habit")).not.toHaveText("—");
+  await page.waitForFunction(
+    (marks) => {
+      const scene = document.getElementById("scene");
+      if (scene?.getAttribute("data-scene-nonblank") !== "true") return false;
+      const found = new Set(performance.getEntriesByType("mark").map((entry) => entry.name));
+      return marks.every((name) => found.has(name));
+    },
+    [...STARTUP_CRYSTAL_MARKS],
+    { timeout: REGROW_WAIT_MS },
+  );
+}
+
+/** Tweakpane chunk is loaded and lab bindings are interactive. */
+export async function waitForLabPaneReady(page: Page): Promise<void> {
+  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: LAB_STATUS_ON_TIMEOUT_MS });
+  await expect(page.locator('#pane-mount .tp-lblv:has-text("Temp (°C)") input')).toBeVisible({
+    timeout: REGROW_WAIT_MS,
+  });
+}
+
+/** `copyLink()` only runs after the shell has a real crystal snapshot to serialize. */
+export async function clickCopyLinkWhenReady(page: Page): Promise<void> {
+  await waitForCrystalReady(page);
+  await installAnnouncerSpy(page);
+  await page.click("#btn-copy");
+  await expectAnnouncerIncludes(page, "Link copied");
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __copiedText: string | null }).__copiedText))
+    .not.toBeNull();
+}
+
+/** 200 Nakaya moves on a 2 s / 10 ms schedule, batched like a busy browser catch-up task. */
+export async function runNakayaThrottleDrag(
+  page: Page,
+  box: { x: number; y: number; width: number; height: number },
+): Promise<number> {
+  return page.evaluate(
+    ({ x, y, w, h }) =>
+      new Promise<number>((resolve) => {
+        const canvas = document.getElementById("nakaya-diagram")!;
+        const MOVES = 200;
+        const STEP_MS = 10;
+        const start = performance.now();
+        let i = 0;
+        const tick = () => {
+          const due = Math.min(MOVES, Math.floor((performance.now() - start) / STEP_MS) + 1);
+          for (; i < due; i++) {
+            const f = 0.2 + (0.6 * (i + 1)) / MOVES;
+            canvas.dispatchEvent(
+              new PointerEvent("pointermove", {
+                clientX: x + w * f,
+                clientY: y + h * f,
+                buttons: 1,
+                bubbles: true,
+              }),
+            );
+          }
+          if (i < MOVES) setTimeout(tick, Math.max(0, start + i * STEP_MS - performance.now()));
+          else resolve(performance.now() - start);
+        };
+        tick();
+      }),
+    { x: box.x, y: box.y, w: box.width, h: box.height },
+  );
+}
 
 /** Wait until #seed-display shows a different seed than `previousSeed`. */
 export async function waitForSeedChange(page: Page, previousSeed: string): Promise<string> {

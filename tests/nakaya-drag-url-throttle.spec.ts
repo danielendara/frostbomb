@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { runNakayaThrottleDrag, waitForCrystalReady, waitForLabPaneReady } from "./e2e-helpers";
 
 /** Dragging the Nakaya diagram must not call history.replaceState per move. */
 
@@ -13,10 +14,11 @@ test("a Nakaya drag throttles replaceState and lands the final crystal in the UR
     };
   });
   await page.goto("/?seed=abcde");
+  await waitForCrystalReady(page, "abcde");
   await page.click("#guide-toggle");
   await expect(page.locator("#field-guide")).toBeVisible();
   await page.click("#lab-toggle");
-  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: 15_000 });
+  await waitForLabPaneReady(page);
 
   // On screen, so the real mouse down/up land on the canvas (pointerup flushes).
   await page.locator("#nakaya-diagram").scrollIntoViewIfNeeded();
@@ -28,39 +30,7 @@ test("a Nakaya drag throttles replaceState and lands the final crystal in the UR
   });
   await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
   await page.mouse.down();
-  // A 200-step drag on a fixed 2 s schedule (one step per 10 ms), dispatched
-  // in-page. Steps that fall due while a slow regrow blocks the main thread are
-  // delivered together in the next task, the way a busy browser delivers
-  // pointer input late, so a slow CI regrow can't stretch the drag into many
-  // more tasks than the schedule allows.
-  const elapsed = await page.evaluate(
-    ({ x, y, w, h }) =>
-      new Promise<number>((resolve) => {
-        const canvas = document.getElementById("nakaya-diagram")!;
-        const MOVES = 200;
-        const STEP_MS = 10;
-        const start = performance.now();
-        let i = 0;
-        const tick = () => {
-          const due = Math.min(MOVES, Math.floor((performance.now() - start) / STEP_MS) + 1);
-          for (; i < due; i++) {
-            const f = 0.2 + (0.6 * (i + 1)) / MOVES;
-            canvas.dispatchEvent(
-              new PointerEvent("pointermove", {
-                clientX: x + w * f,
-                clientY: y + h * f,
-                buttons: 1,
-                bubbles: true,
-              }),
-            );
-          }
-          if (i < MOVES) setTimeout(tick, Math.max(0, start + i * STEP_MS - performance.now()));
-          else resolve(performance.now() - start);
-        };
-        tick();
-      }),
-    { x: box.x, y: box.y, w: box.width, h: box.height },
-  );
+  const elapsed = await runNakayaThrottleDrag(page, box);
   await page.mouse.up();
 
   const count = await page.evaluate(() => (window as unknown as { __replaceCount: number }).__replaceCount);
@@ -80,10 +50,11 @@ test("a Nakaya drag throttles replaceState and lands the final crystal in the UR
 
 test("a habit chip right after a drag still pushes exactly one Back entry", async ({ page }) => {
   await page.goto("/?seed=abcde");
+  await waitForCrystalReady(page, "abcde");
   await page.click("#guide-toggle");
   await expect(page.locator("#field-guide")).toBeVisible();
   await page.click("#lab-toggle");
-  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: 15_000 });
+  await waitForLabPaneReady(page);
 
   const box = await page.locator("#nakaya-diagram").boundingBox();
   if (!box) throw new Error("no diagram box");
@@ -116,10 +87,11 @@ test("a habit chip right after a drag still pushes exactly one Back entry", asyn
 
 test("pressing R mid-drag keeps the final drag point on the Back entry", async ({ page }) => {
   await page.goto("/?seed=abcde");
+  await waitForCrystalReady(page, "abcde");
   await page.click("#guide-toggle");
   await expect(page.locator("#field-guide")).toBeVisible();
   await page.click("#lab-toggle");
-  await expect(page.locator("#lab-status")).toHaveText("ON", { timeout: 15_000 });
+  await waitForLabPaneReady(page);
 
   const box = await page.locator("#nakaya-diagram").boundingBox();
   if (!box) throw new Error("no diagram box");
