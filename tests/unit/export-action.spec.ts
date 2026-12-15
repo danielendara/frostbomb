@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { announce } from "../../src/ui/announcer";
-import { isExportBusy, runExportAction } from "../../src/ui/export-action";
+import { runExportAction } from "../../src/ui/export-action";
 
 vi.mock("../../src/ui/announcer", () => ({
   announce: vi.fn(),
@@ -36,7 +36,8 @@ describe("runExportAction", () => {
     const work = vi.fn(async () => {
       const btn = document.getElementById("btn-save-svg") as HTMLButtonElement;
       sawBusy = btn.disabled && btn.getAttribute("aria-busy") === "true";
-      expect(isExportBusy("btn-save-svg")).toBe(true);
+      expect(btn.disabled).toBe(true);
+      expect(btn.getAttribute("aria-busy")).toBe("true");
     });
 
     const done = runExportAction("btn-save-svg", MESSAGES, work);
@@ -47,7 +48,6 @@ describe("runExportAction", () => {
     expect(sawBusy).toBe(true);
     expect(work).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith("Snowflake SVG saved");
-    expect(isExportBusy("btn-save-svg")).toBe(false);
     const btn = document.getElementById("btn-save-svg") as HTMLButtonElement;
     expect(btn.disabled).toBe(false);
     expect(btn.getAttribute("aria-busy")).toBeNull();
@@ -81,7 +81,9 @@ describe("runExportAction", () => {
     const second = await runExportAction("btn-save-svg", MESSAGES, download);
 
     expect(second).toBe(false);
-    expect(isExportBusy("btn-save-svg")).toBe(true);
+    const btn = document.getElementById("btn-save-svg") as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute("aria-busy")).toBe("true");
     release();
     expect(await first).toBe(true);
     expect(download).toHaveBeenCalledTimes(1);

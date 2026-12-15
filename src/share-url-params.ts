@@ -20,7 +20,7 @@ export type ShareFlagName =
   | typeof SHARE_PARAM_GLOW;
 
 /** Param names written by share URLs — any one present makes it a share link. */
-export const SHARE_URL_WIRE_NAMES = [
+const SHARE_URL_WIRE_NAMES = [
   SHARE_PARAM_SEED,
   SHARE_PARAM_PINK,
   SHARE_PARAM_PRISM,
