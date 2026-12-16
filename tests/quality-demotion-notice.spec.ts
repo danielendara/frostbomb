@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
-
-const QUALITY_DEMOTION_NOTICE_ID = "quality-demotion-notice";
-const QUALITY_DEMOTION_NOTICE_MESSAGE = "Switched to Lite for smoother performance";
+import {
+  QUALITY_DEMOTION_NOTICE_ID,
+  QUALITY_DEMOTION_NOTICE_MESSAGE,
+} from "../src/ui/quality-demotion-notice";
 
 const quality = (page: import("@playwright/test").Page) => page.locator("canvas#scene");
 const notice = (page: import("@playwright/test").Page) => page.locator(`#${QUALITY_DEMOTION_NOTICE_ID}`);
