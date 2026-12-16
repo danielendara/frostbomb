@@ -4,10 +4,6 @@ import { reportClientError } from "./client-error";
 
 const inflight = new Set<string>();
 
-export function isExportBusy(buttonId: string): boolean {
-  return inflight.has(buttonId);
-}
-
 // Minimal surface `runExportAction` needs to pause auto-rotate for the
 // duration of an export. `scene`'s exported interface already satisfies this
 // shape, but exports don't take a hard dependency on the scene module.
