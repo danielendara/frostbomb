@@ -21,6 +21,7 @@ How to launch and drive the app: `.cursor/skills/verify-frostbomb/SKILL.md`.
 - Unit tests: `npm run test:unit` (vitest, `tests/unit/**`); with v8 coverage thresholds: `npm run test:coverage`
 - E2E smoke: `npm run test:e2e:smoke`; full chromium suite: `npm run test:e2e:full` (Playwright starts `npm run dev` on 127.0.0.1:5173)
 - Lint: `npm run lint`
+- `npm run fuzz` runs Bombadil on demand against a loopback Vite preview and saves traces in gitignored `fuzz-out/`. Set `FUZZ_DURATION` for run length or `CHROME` for the browser path.
 
 ## Purpose and proof (required)
 
