@@ -16,7 +16,14 @@ export function setText(id: string, value: string): void {
   }
 
   if (el) {
-    el.textContent = value;
+    // While setTemporaryLabel() owns the text (data-original present), its timer
+    // restores data-original later; update that resting value so the restore
+    // lands on the latest text instead of the one captured when feedback began.
+    if (el.hasAttribute("data-original")) {
+      el.setAttribute("data-original", value);
+    } else {
+      el.textContent = value;
+    }
     LAST_TEXT.set(id, value);
   }
 }
