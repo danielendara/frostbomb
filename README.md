@@ -131,6 +131,8 @@ npm run test:e2e:full      # Full chromium project plus smoke (all Playwright pr
 npm test                   # pretest runs unit tests, then smoke Playwright project only (`--project=sequential-smoke`)
 ```
 
+`npm run fuzz` runs Bombadil on demand against a loopback Vite preview and saves traces in gitignored `fuzz-out/`. Set `FUZZ_DURATION` for run length or `CHROME` for the browser path.
+
 `playwright.config.ts` always declares both projects; `npm test` and `npm run test:e2e:smoke` narrow to smoke via `--project=sequential-smoke`. Use `npm run test:e2e:full` for the full chromium suite.
 
 `npm run verify` (`scripts/verify.sh`) is the local gate to run before pushing: policy, docs hygiene, typecheck, lint, coverage, build, chunk budget, then e2e, fail-fast. The git pre-push hook runs a shorter set (lint, both typechecks, unit tests).
