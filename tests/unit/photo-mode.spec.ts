@@ -15,7 +15,9 @@ describe("createPhotoMode", () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     document.body.innerHTML = `
+      <a class="skip-link" href="#field-notes">Skip to controls</a>
       <header class="masthead"><button id="in-ui">In UI</button></header>
+      <aside id="field-notes"></aside>
       <footer class="footer"></footer>
       <canvas id="c"></canvas>
       <button id="btn-ui">UI</button>
@@ -125,5 +127,23 @@ describe("createPhotoMode", () => {
     pm.toggle();
     inUI.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     expect(document.activeElement).toBe(canvas);
+  });
+
+  it("hides and inerts the skip link and moves focus to the canvas when it was focused", () => {
+    const skipLink = document.querySelector<HTMLElement>(".skip-link")!;
+    skipLink.focus();
+    pm.toggle();
+    expect(skipLink.hasAttribute("inert")).toBe(true);
+    expect(skipLink.classList.contains("ui-hidden")).toBe(true);
+    expect(document.activeElement).toBe(canvas);
+  });
+
+  it("restores the skip link when exiting Photo Mode", () => {
+    const skipLink = document.querySelector<HTMLElement>(".skip-link")!;
+    skipLink.focus();
+    pm.toggle();
+    pm.toggle(true);
+    expect(skipLink.hasAttribute("inert")).toBe(false);
+    expect(skipLink.classList.contains("ui-hidden")).toBe(false);
   });
 });
