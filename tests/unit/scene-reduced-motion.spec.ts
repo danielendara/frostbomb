@@ -154,3 +154,26 @@ describe("createScene reduced-motion changes", () => {
     scene.dispose();
   });
 });
+
+describe("setInstanceMatrixUploadRange", () => {
+  it("prunes GPU uploads via addUpdateRange when supported", async () => {
+    const { setInstanceMatrixUploadRange } = await import("../../src/snowflake/growth-animator.ts");
+    const ranges: Array<{ offset: number; count: number }> = [];
+    const attr = {
+      clearUpdateRanges: vi.fn(),
+      addUpdateRange: (offset: number, count: number) => {
+        ranges.push({ offset, count });
+      },
+    };
+    setInstanceMatrixUploadRange(attr as never, 96, 192);
+    expect(attr.clearUpdateRanges).toHaveBeenCalledOnce();
+    expect(ranges).toEqual([{ offset: 96, count: 192 }]);
+  });
+
+  it("falls back to legacy updateRange when addUpdateRange is unavailable", async () => {
+    const { setInstanceMatrixUploadRange } = await import("../../src/snowflake/growth-animator.ts");
+    const attr: { updateRange?: { offset: number; count: number } } = {};
+    setInstanceMatrixUploadRange(attr as never, 0, 48);
+    expect(attr.updateRange).toEqual({ offset: 0, count: 48 });
+  });
+});
