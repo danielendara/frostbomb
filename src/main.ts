@@ -1526,7 +1526,6 @@ initKeyboardShortcuts({
 });
 
 const bootLabConditions = readBootLabConditionsFromUrl();
-let boot: { conditions: GrowthConditions; label: string };
 if (bootLabConditions) {
   // Same path manual Lab edits use (commitNakayaConditions derives habit +
   // path from the fixed point) so the shared flake's habit matches exactly,
@@ -1538,10 +1537,9 @@ if (bootLabConditions) {
     lastHabit,
     announce,
   });
-  boot = grow(conditions, true, true);
+  grow(conditions, true, true);
 } else {
-  boot = grow();
+  grow();
 }
 applyModes("boot");
-void boot;
 scene.start();

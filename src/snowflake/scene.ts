@@ -8,7 +8,7 @@ import {
 import { scheduleIdleTask } from "../idle";
 import { MARK_FIRST_FRAME_RENDERED, markOnce } from "./perf-marks";
 import { SnowfallParticleSystem } from "./particles";
-import { GrowthAnimator, LUT_SCALE_FACTOR } from "./growth-animator";
+import { GrowthAnimator, LUT_SCALE_FACTOR, setInstanceMatrixUploadRange } from "./growth-animator";
 import {
   CORE_EULER_ORDER,
   createCorePlateGeometry,
@@ -538,15 +538,7 @@ export function createScene(canvas: HTMLCanvasElement, options: SceneOptions = {
 
       if (!shouldAnimate) {
         branchMesh.instanceMatrix.array.set(data.matrices);
-        if (typeof branchMesh.instanceMatrix.clearUpdateRanges === "function") {
-          branchMesh.instanceMatrix.clearUpdateRanges();
-          branchMesh.instanceMatrix.addUpdateRange(0, data.matrices.length);
-        } else {
-          (branchMesh.instanceMatrix as any).updateRange = {
-            offset: 0,
-            count: data.matrices.length,
-          };
-        }
+        setInstanceMatrixUploadRange(branchMesh.instanceMatrix, 0, data.matrices.length);
         branchMesh.instanceMatrix.needsUpdate = true;
         animator.minAnimatedIndex = data.armCount;
       } else {

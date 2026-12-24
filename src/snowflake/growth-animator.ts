@@ -20,6 +20,20 @@ function easeOutExpoFast(t: number): number {
   return EASING_LUT[(t * (EASING_LUT_SIZE - 1)) | 0];
 }
 
+export function setInstanceMatrixUploadRange(
+  attr: THREE.BufferAttribute,
+  offset: number,
+  count: number
+): void {
+  if (typeof attr.clearUpdateRanges === "function") {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(offset, count);
+  } else {
+    (attr as THREE.BufferAttribute & { updateRange: { offset: number; count: number } }).updateRange =
+      { offset, count };
+  }
+}
+
 export class GrowthAnimator {
   public entryState = { progress: 0 };
   public entryActive = false;
@@ -86,15 +100,7 @@ export class GrowthAnimator {
     if (eased === 1) {
       // Fast-path for finished animation: bulk copy pre-computed matrices
       branchMesh.instanceMatrix.array.set(flakeData.matrices);
-      if (typeof branchMesh.instanceMatrix.clearUpdateRanges === "function") {
-        branchMesh.instanceMatrix.clearUpdateRanges();
-        branchMesh.instanceMatrix.addUpdateRange(0, flakeData.matrices.length);
-      } else {
-        (branchMesh.instanceMatrix as any).updateRange = {
-          offset: 0,
-          count: flakeData.matrices.length,
-        };
-      }
+      setInstanceMatrixUploadRange(branchMesh.instanceMatrix, 0, flakeData.matrices.length);
       branchMesh.instanceMatrix.needsUpdate = true;
       this.minAnimatedIndex = flakeData.armCount;
     } else {
@@ -219,19 +225,9 @@ export class GrowthAnimator {
       }
 
       if (maxIndex >= initialMinAnimatedIndex) {
-        if (typeof branchMesh.instanceMatrix.clearUpdateRanges === "function") {
-          branchMesh.instanceMatrix.clearUpdateRanges();
-          const start = initialMinAnimatedIndex * 96;
-          const count = (maxIndex - initialMinAnimatedIndex + 1) * 96;
-          branchMesh.instanceMatrix.addUpdateRange(start, count);
-        } else {
-          const start = initialMinAnimatedIndex * 96;
-          const count = (maxIndex - initialMinAnimatedIndex + 1) * 96;
-          (branchMesh.instanceMatrix as any).updateRange = {
-            offset: start,
-            count: count,
-          };
-        }
+        const start = initialMinAnimatedIndex * 96;
+        const count = (maxIndex - initialMinAnimatedIndex + 1) * 96;
+        setInstanceMatrixUploadRange(branchMesh.instanceMatrix, start, count);
         branchMesh.instanceMatrix.needsUpdate = true;
       }
     }
