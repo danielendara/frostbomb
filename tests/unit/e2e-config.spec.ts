@@ -55,4 +55,12 @@ describe("playwright e2e config guardrail", () => {
     expect(ci, RULE_GUARD).not.toMatch(/^\s*e2e_mode=(?:full|smoke)\b/m);
     expect(verify, RULE_GUARD).not.toMatch(/^\s*e2e_mode=(?:full|smoke)\b/m);
   });
+
+  it("starts full e2e without waiting for build-and-test and cancels only superseded PR runs", () => {
+    const ci = readFileSync(resolve(ROOT, ".github/workflows/ci.yml"), "utf8");
+
+    expect(ci).toMatch(/^ {2}e2e-full:\n {4}needs: changes$/m);
+    expect(ci).toContain("group: ci-${{ github.event.pull_request.number || github.run_id }}");
+    expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
+  });
 });

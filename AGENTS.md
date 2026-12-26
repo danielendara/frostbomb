@@ -12,7 +12,7 @@ Frostbomb: a Vite + three.js snowflake app served by a Cloudflare Worker (`src/w
 ## Verify (the local gate; a superset of GitHub Actions CI)
 `npm run verify` (`scripts/verify.sh`) runs, fail-fast: AGENTS.md policy check, docs hygiene, `tsc --noEmit`, typecheck:tests, lint, test:coverage, vite build, three chunk budget, then e2e smoke or the full suite (`scripts/e2e-mode.sh --local` picks full when the diff vs `origin/main` touches rendering/UI/test paths, and also when the diff is empty). Run it before pushing. Setup once: `npm ci && npx playwright install chromium`.
 
-CI (`.github/workflows/ci.yml`) runs on push to `main` and on PRs: build, AGENTS.md policy, chunk budget, typecheck:tests, unit tests, then Playwright smoke or a 4-shard full run. It does not run lint, docs hygiene or coverage; only `verify` does.
+CI (`.github/workflows/ci.yml`) runs on push to `main` and on PRs: build, AGENTS.md policy, chunk budget, typecheck:tests, unit tests, then Playwright smoke; a 4-shard full run instead starts alongside those steps. It does not run lint, docs hygiene or coverage; only `verify` does.
 
 How to launch and drive the app: `.cursor/skills/verify-frostbomb/SKILL.md`.
 

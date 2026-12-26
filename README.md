@@ -141,7 +141,7 @@ npm test                   # pretest runs unit tests, then smoke Playwright proj
 
 Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on `push` to `main`, `pull_request`, and `workflow_dispatch` (optional `full_e2e` input, default `true`).
 
-Every run executes `npm run build`, the AGENTS.md policy check, the three.js chunk budget (`scripts/check-three-chunk-budget.mjs`), `npm run typecheck:tests`, and `npm run test:unit`; unless Playwright is skipped it then runs either `npm run test:e2e:smoke` (default) or the full chromium suite as a separate 4-shard job (`npx playwright test --shard=N/4`). The smoke/full/skip decision comes from `scripts/e2e-mode.sh`, which `npm run verify` also uses locally (`--local`, diffing against `origin/main`).
+Every run executes `npm run build`, the AGENTS.md policy check, the three.js chunk budget (`scripts/check-three-chunk-budget.mjs`), `npm run typecheck:tests`, and `npm run test:unit`; unless Playwright is skipped it also runs either `npm run test:e2e:smoke` (default, after those steps) or the full chromium suite as a separate 4-shard job (`npx playwright test --shard=N/4`) that starts alongside them. A new push to a PR cancels its older run; runs on `main` are not cancelled. The smoke/full/skip decision comes from `scripts/e2e-mode.sh`, which `npm run verify` also uses locally (`--local`, diffing against `origin/main`).
 
 | When | Playwright |
 | --- | --- |
