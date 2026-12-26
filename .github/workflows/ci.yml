@@ -13,6 +13,12 @@ on:
         type: boolean
         default: true
 
+# A new push to a pull request cancels that PR's older run. Runs on main are never
+# cancelled: each gets its own group, so none is replaced while pending either.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -123,7 +129,7 @@ jobs:
         run: npm run test:e2e:smoke
 
   e2e-full:
-    needs: [changes, build-and-test]
+    needs: changes
     if: needs.changes.outputs.skip_playwright != 'true' && needs.changes.outputs.e2e_mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
