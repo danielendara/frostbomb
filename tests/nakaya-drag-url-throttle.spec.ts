@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./lite-fixtures";
 import { runNakayaThrottleDrag, waitForCrystalReady, waitForLabPaneReady } from "./e2e-helpers";
 
 /** Dragging the Nakaya diagram must not call history.replaceState per move. */

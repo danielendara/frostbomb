@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./lite-fixtures";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./lite-fixtures";
 import { installAnnouncerSpy, waitForSeedChange } from "./e2e-helpers";
 
 /**
