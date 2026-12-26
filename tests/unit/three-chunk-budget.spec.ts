@@ -11,8 +11,8 @@ const budget = JSON.parse(
 
 describe("three.js chunk budget check", () => {
   it("uses checked-in caps from scripts/three-chunk-budget.json", () => {
-    expect(budget.maxRawBytes).toBe(583_000);
-    expect(budget.maxGzipBytes).toBe(147_000);
+    expect(budget.maxRawBytes).toBe(545_000);
+    expect(budget.maxGzipBytes).toBe(133_600);
   });
 
   it("fails when measured sizes exceed the JSON caps", () => {
