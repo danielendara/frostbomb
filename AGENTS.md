@@ -10,7 +10,9 @@ Frostbomb: a Vite + three.js snowflake app served by a Cloudflare Worker (`src/w
 - Do not loosen a guard to get green: the CSP (`src/worker/csp.ts` and `public/_headers`, kept identical by `tests/unit/csp.spec.ts`), HSTS, `.gitleaksignore`, coverage thresholds, or the chunk budget.
 
 ## Verify (the local gate; a superset of GitHub Actions CI)
-`npm run verify` (`scripts/verify.sh`) runs, fail-fast: AGENTS.md policy check, docs hygiene, `tsc --noEmit`, typecheck:tests, lint, test:coverage, vite build, three chunk budget, then e2e smoke or the full suite (`scripts/e2e-mode.sh --local` picks full when the diff vs `origin/main` touches rendering/UI/test paths, and also when the diff is empty). Run it before pushing. Setup once: `npm ci && npx playwright install chromium`.
+After each edit, run `npm run prepush` for lint, both typechecks and unit tests. While iterating, use `npx vitest run --changed` to run tests affected by uncommitted changes. Before pushing, run the full local gate with `npm run verify`.
+
+`npm run verify` (`scripts/verify.sh`) runs, fail-fast: AGENTS.md policy check, docs hygiene, `tsc --noEmit`, typecheck:tests, lint, test:coverage, vite build, three chunk budget, then e2e smoke or the full suite (`scripts/e2e-mode.sh --local` picks full when the diff vs `origin/main` touches rendering/UI/test paths, and also when the diff is empty). Setup once: `npm ci && npx playwright install chromium`.
 
 CI (`.github/workflows/ci.yml`) runs on push to `main` and on PRs: build, AGENTS.md policy, chunk budget, typecheck:tests, unit tests, then Playwright smoke; a 4-shard full run instead starts alongside those steps. It does not run lint, docs hygiene or coverage; only `verify` does.
 
@@ -37,7 +39,7 @@ PR proof: the verify tail with pass/fail counts; for UI changes, before/after sc
 
 ## Gotchas
 - `git push` runs a pre-push hook (lint, both typechecks, unit tests), so a worktree needs `npm ci` before its first push. The hook does not run `verify`.
-- The three.js chunk is within a few hundred bytes of its raw budget (`scripts/three-chunk-budget.json`). A three.js bump or a new import from `three` can fail the build step; that is the budget working, so raise it on purpose in the same PR and say why.
+- A three.js upgrade or a new import from `three` can exceed the raw or gzip limit in `scripts/three-chunk-budget.json`. Measure with `npm run build` followed by `node scripts/check-three-chunk-budget.mjs`. If the growth is intentional, update both limits in the same PR and explain why.
 - Only `*.smoke.spec.ts` run in the smoke project. A new non-smoke spec runs only in the full suite (`npm run test:e2e:full`, or the `full-e2e` PR label in CI).
 - A full local e2e run takes about five and a half minutes. `export-identity.smoke.spec.ts` can time out under load; rerun before treating it as a regression.
 - `scripts/check-docs-hygiene.mjs` fails `verify` on a few machine-specific phrases anywhere under `docs/`; read its pattern before writing there.
