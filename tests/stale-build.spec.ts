@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./lite-fixtures";
 
 // `vite dev` serves no hashed chunks, so a real stale-chunk failure only exists
 // in a production build. Vite's preload wrapper reports that failure as a

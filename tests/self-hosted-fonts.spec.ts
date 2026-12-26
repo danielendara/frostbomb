@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./lite-fixtures";
 
 test("first paint does not request Google Fonts and loads self-hosted faces", async ({
   page,

@@ -41,6 +41,7 @@ PR proof: the verify tail with pass/fail counts; for UI changes, before/after sc
 - `git push` runs a pre-push hook (lint, both typechecks, unit tests), so a worktree needs `npm ci` before its first push. The hook does not run `verify`.
 - A three.js upgrade or a new import from `three` can exceed the raw or gzip limit in `scripts/three-chunk-budget.json`. Measure with `npm run build` followed by `node scripts/check-three-chunk-budget.mjs`. If the growth is intentional, update both limits in the same PR and explain why.
 - Only `*.smoke.spec.ts` run in the smoke project. A new non-smoke spec runs only in the full suite (`npm run test:e2e:full`, or the `full-e2e` PR label in CI).
+- New non-smoke specs import `test` from `tests/lite-fixtures.ts` (the browser reports data saver, so the app starts on LITE). Specs about rendering, exports, quality tiers, glow or startup marks, and all smoke specs, import from `@playwright/test`.
 - A full local e2e run takes about five and a half minutes. `export-identity.smoke.spec.ts` can time out under load; rerun before treating it as a regression.
 - `scripts/check-docs-hygiene.mjs` fails `verify` on a few machine-specific phrases anywhere under `docs/`; read its pattern before writing there.
 - The helper scripts in `.cursor/skills/verify-frostbomb/` use `setsid`, `ss` and `/proc`, so they run on Linux only.

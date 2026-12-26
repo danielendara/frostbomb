@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './lite-fixtures';
 
 test('home page exposes canonical Open Graph and Twitter preview metadata', async ({ page }) => {
   await page.goto('/?seed=crystal');

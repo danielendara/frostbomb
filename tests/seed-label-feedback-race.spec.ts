@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./lite-fixtures";
 
 test("growing a new crystal during Copied! feedback keeps the header seed, URL and aria-label in sync", async ({
   page,

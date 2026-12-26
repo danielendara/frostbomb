@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./lite-fixtures";
 import { clickCopyLinkWhenReady, stubClipboard, waitForCrystalReady } from "./e2e-helpers";
 
 test("bare ?seed= link is unchanged: both modes default off", async ({ page }) => {
