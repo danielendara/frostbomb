@@ -243,6 +243,38 @@ describe("initKeyboardShortcuts panel visibility", () => {
     expect(h.handlers.onEscapeLab).not.toHaveBeenCalled();
   });
 
+  it("closes one layer per Escape press and ignores held-key repeats", () => {
+    let uiHidden = true;
+    let labOpen = true;
+    h.ctx.isUIHidden = () => uiHidden;
+    h.state.guideOpen = true;
+    h.ctx.isLabMode = () => labOpen;
+    h.handlers.onEscapeUIHidden.mockImplementation(() => {
+      uiHidden = false;
+    });
+    h.handlers.onEscapeGuide.mockImplementation(() => {
+      h.state.guideOpen = false;
+    });
+    h.handlers.onEscapeLab.mockImplementation(() => {
+      labOpen = false;
+    });
+
+    keydown("Escape", { repeat: false });
+    keydown("Escape", { repeat: true });
+    keydown("Escape", { repeat: true });
+
+    expect(h.handlers.onEscapeUIHidden).toHaveBeenCalledOnce();
+    expect(h.handlers.onEscapeGuide).not.toHaveBeenCalled();
+    expect(h.handlers.onEscapeLab).not.toHaveBeenCalled();
+
+    keydown("Escape", { repeat: false });
+    expect(h.handlers.onEscapeGuide).toHaveBeenCalledOnce();
+    expect(h.handlers.onEscapeLab).not.toHaveBeenCalled();
+
+    keydown("Escape", { repeat: false });
+    expect(h.handlers.onEscapeLab).toHaveBeenCalledOnce();
+  });
+
   it("closes the visible Field Guide before Lab Mode", () => {
     h.state.guideOpen = true;
     h.ctx.isLabMode = () => true;
