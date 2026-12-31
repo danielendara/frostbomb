@@ -65,6 +65,7 @@ export function initKeyboardShortcuts(ctx: KeyboardHandlerContext): () => void {
 
     // Escape restores hidden UI before acting on its panels.
     if (k === "escape") {
+      if (e.repeat) return;
       if (ctx.isUIHidden()) {
         ctx.onEscapeUIHidden();
         return;
