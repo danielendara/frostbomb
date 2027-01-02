@@ -30,7 +30,7 @@
     "@tweakpane/core": "^2.0.5",
     "postprocessing": "^6.39.6",
     "simplex-noise": "^4.0.3",
-    "three": "^0.187.0",
+    "three": "^0.188.0",
     "tweakpane": "^4.0.5"
   },
   "devDependencies": {
@@ -38,7 +38,7 @@
     "@cloudflare/vite-plugin": "^1.72.2",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "happy-dom": "^21.0.4",
